@@ -1,0 +1,19 @@
+{
+  "name": "everlast-interview-agent",
+  "version": "1.0.0",
+  "description": "FirstCall — Azure Realtime Interview Agent mit Slack-Benachrichtigung",
+  "type": "module",
+  "scripts": {
+    "dev": "node src/dev-server.js",
+    "dev:local": "npm run generate-defaults && node src/dev-server.js",
+    "seed-jobs": "node scripts/seed-jobs.js",
+    "generate-defaults": "node scripts/generate-agent-defaults.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.750.0",
+    "@aws-sdk/lib-dynamodb": "^3.750.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

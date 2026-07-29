@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FirstCall · Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+  <style>
+    .form-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .form-head h2 { font-size: 17px; font-weight: 600; margin: 0; }
+    input[type="hidden"] { display: none; }
+    .tab-panel .field-toggle:last-of-type { margin-bottom: 0; }
+    .job-list-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .job-list-head .job-list-title { margin-bottom: 0; }
+    .job-card-active { border-color: rgba(250, 239, 112, 0.35); box-shadow: 0 0 0 1px rgba(250, 239, 112, 0.12); }
+    .form-foot { display: flex; gap: 10px; align-items: stretch; }
+    .form-foot .btn { flex: 1 1 0; min-width: 0; height: 44px; font-size: 14px; }
+    .prompt-intro { color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 20px; max-width: 720px; }
+    .prompt-block { margin: 0; padding: 14px 16px; border-radius: 10px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto; color: #d4dbe8; }
+    .prompt-sources { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .prompt-sources code { font-size: 12px; }
+  </style>
+</head>
+<body data-admin-page="app">
+  <nav class="nav">
+    <div class="nav-start">
+      <div class="brand">FirstCall</div>
+      <div class="product-title">Admin</div>
+    </div>
+    <div class="nav-page-tabs" role="tablist" aria-label="Bereiche">
+      <button type="button" class="nav-page-tab active" data-page="app" role="tab" aria-selected="true">App</button>
+      <button type="button" class="nav-page-tab" data-page="takehome" role="tab" aria-selected="false">Take-Home</button>
+      <button type="button" class="nav-page-tab" data-page="stack" role="tab" aria-selected="false">Stack</button>
+      <button type="button" class="nav-page-tab" data-page="prompt" role="tab" aria-selected="false">Prompt</button>
+    </div>
+  </nav>
+
+  <div class="wrap admin-wrap">
+    <div class="page-panel active" data-page="app">
+    <h1>Stimmen <em>vergleichen</em></h1>
+    <p class="sub">KI-Manager · Erstgespräch</p>
+
+    <div class="admin-layout">
+      <div class="card">
+        <div class="form-head">
+          <h2 id="form-title">Neue Variante</h2>
+          <button type="button" class="btn btn-ghost" id="cancel-edit" style="display:none;height:36px;padding:0 14px;font-size:12px">Abbrechen</button>
+        </div>
+
+        <form id="form">
+          <input type="hidden" name="jobId" />
+          <label>Interviewer-Stimme</label>
+          <select name="realtimeVoice"></select>
+          <div class="form-foot">
+            <button type="submit" class="btn btn-primary" id="submit-btn">Variante anlegen →</button>
+            <button type="button" class="btn btn-ghost" id="preview-voice">Testhören</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="job-list-head">
+          <div class="job-list-title">Varianten</div>
+        </div>
+        <div id="list"><div class="empty">Lade…</div></div>
+      </div>
+    </div>
+
+    <section class="card applicants-section">
+      <div class="form-head">
+        <h2>Bewerber</h2>
+      </div>
+      <p class="applicants-intro">Gespeicherte Bewerberprotokolle — identisch mit dem Slack-Inhalt nach jedem Interview.</p>
+      <div id="applicants-list"><div class="empty">Lade…</div></div>
+    </section>
+    </div>
+
+    <div class="page-panel" data-page="takehome" hidden>
+    <section class="card docs-section" id="takehome-docs">
+      <h2 class="docs-title">Take-Home · <em>Q&amp;A</em></h2>
+      <p class="docs-intro">Take-Home-Antworten zur <strong>fertigen FirstCall-Umsetzung</strong> — Azure OpenAI Realtime für Everlast AI (KI-Manager Erstgespräch). Stand: funktionsfähig lokal, deploy-fähig auf AWS EU.</p>
+
+      <details class="docs-block">
+        <summary>Frage 1 — Bewertung & Bewerberprotokoll → Slack</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung</span>
+            Wie wird die Bewertung des Gesprächs vorgenommen (Erstellen eines Bewerberprotokolls), welches ja dann in Slack geschickt werden soll? (Theoretisch-logische Erklärung reicht.)
+          </blockquote>
+          <p><strong>Grundprinzip: Live-Gespräch und Bewertung sind getrennt.</strong> Während des Calls führt der Interviewer (Alex oder Anna, je nach Stimme) nur das Gespräch — keine Scores, keine Einstellungsentscheidung. Die Bewertung passiert <em>nach</em> dem Gespräch.</p>
+          <p><strong>Ablauf in dieser App:</strong></p>
+          <ol>
+            <li><strong>Gespräch endet</strong> — Abschlusssatz („Auf Wiederhören"); Frontend erkennt <code>end_call</code> oder Nutzer klickt „Beenden" → <code>POST /agent/finish</code>.</li>
+            <li><strong>Transkript</strong> — live im Browser plus Server-Backup über WebSocket; vollständige Alex/Anna- und Bewerber-Zeilen.</li>
+            <li><strong>Analyse</strong> — <code>analyzeInterview()</code> in <code>agent-engine.js</code> sendet das Transkript an Azure OpenAI (JSON-Modus) gemäß <code>config/analysis-schema.json</code> plus Everlast-Kontext:
+              <ul>
+                <li><strong>summary</strong> — 2–3 Sätze Gesamtzusammenfassung</li>
+                <li><strong>successEvaluation</strong> — 1–5, Vollständigkeit aller 6 Interview-Blöcke</li>
+                <li><strong>structuredData</strong> — Name, Motivation, Erfahrung, Stärken, Bedenken, Scores, Gehalt, Verfügbarkeit, Empfehlung, Everlast-Passung, Voice-AI-Erfahrung, Block-Abdeckung, …</li>
+              </ul>
+            </li>
+            <li><strong>Speicherung</strong> — <code>buildApplicantRecord()</code> → <code>data/applicants.json</code> (lokal) bzw. DynamoDB (AWS-Deploy).</li>
+            <li><strong>Slack</strong> — <code>slack-notifier.js</code> formatiert Block Kit → <code>SLACK_WEBHOOK_URL</code> → Kanal <code>#hr-interviews</code>. Gleiche Darstellung auch in Admin → Bewerber.</li>
+          </ol>
+          <p class="docs-note"><strong>Warum so?</strong> Post-call-Analyse mit stärkerem Modell und mehr Tokens — ohne Live-Latenz. HR erhält strukturiertes JSON-Protokoll, kein Rohtranskript zum manuellen Auswerten.</p>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Frage 2 — Agent-Einstellungen (Instructions, Voice, Timing)</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung</span>
+            Vorstellung deiner Agent-Einstellungen: Instructions, Voice und Advanced (Messaging).
+          </blockquote>
+          <p>Konfiguration in <code>config/</code>, Admin und wirksam beim Interview-Start:</p>
+          <p><strong>Instructions (= System-Prompt):</strong></p>
+          <ul>
+            <li>Quelle: <code>config/agent-defaults.js</code> + <code>config/everlast-context.js</code> (KI-Manager-Stellenbeschreibung)</li>
+            <li>6 Interview-Blöcke, adaptiv 3–15 Min.; Hochdeutsch; 1 Frage pro Turn</li>
+            <li>Interviewer-Name passt zur Stimme: männlich → Alex, weiblich → Anna</li>
+          </ul>
+          <p><strong>Voice (= Realtime-Stimme):</strong></p>
+          <ul>
+            <li>Admin: Stimmen-Varianten — Marin, Ash, Echo (männlich/Alex), Coral (weiblich/Anna); Marin = Anna</li>
+            <li>Azure OpenAI Realtime (<code>gpt-realtime-mini</code>, Sweden Central, EU)</li>
+            <li><strong>Testhören</strong> im Admin via <code>POST /voice-preview</code> — kurze Realtime-Vorschau ohne Interview</li>
+          </ul>
+          <p><strong>Timing &amp; Ende:</strong></p>
+          <ul>
+            <li><code>firstMessage</code> / <code>endCallMessage</code> — pro Variante, synchron zur Stimme</li>
+            <li><code>maxDurationSeconds: 900</code></li>
+            <li>Live: WebSocket <code>/agent/realtime-ws</code> · Ende: <code>/agent/finish</code> → <code>gpt-5.4-mini</code></li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Frage 3 — Bestes Voice-Modell</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung</span>
+            Welches Voice-Modell ist auf Basis deiner Einschätzung das beste und warum?
+          </blockquote>
+          <p><strong>Empfehlung:</strong> <strong>Marin</strong> — Standard-Stimme, weiblich, natürlich auf Deutsch (Interviewerin Anna).</p>
+          <p>Weitere Stimmen (Ash, Echo → Alex; Coral → Anna) im Admin vergleichen — gleiche Engine, andere Stimme, <strong>Testhören</strong> ohne volles Interview.</p>
+          <p><strong>Warum Realtime statt STT→LLM→TTS?</strong> Ein Stream für Hören, Denken und Sprechen — deutlich geringere Latenz, natürlicherer Dialog.</p>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Frage 4 — Agent-Delay verringern</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung</span>
+            Welche Möglichkeiten gibt es, den „Delay" des Agents zu verringern, sodass schnelle Antworten geliefert werden?
+          </blockquote>
+          <p>Latenz kommt primär von der Realtime-Engine — nicht mehr von separaten STT/LLM/TTS-Schritten.</p>
+          <ul>
+            <li><strong>Azure OpenAI Realtime</strong> — Audio End-to-End, ein Modell für Hören + Denken + Sprechen</li>
+            <li><strong>Server-seitiger WS-Proxy</strong> — Keys bleiben auf dem Server, Browser streamt PCM 24 kHz</li>
+            <li><strong>Kurzer System-Prompt</strong> — 1–2 Sätze pro Turn; keine Live-Analyse</li>
+            <li><strong>Post-call getrennt</strong> — Analyse blockiert nie den Live-Stream</li>
+          </ul>
+          <p class="docs-note"><strong>Ergebnis:</strong> Antwortlatenz im Sekundenbereich statt 5–15 s bei der alten Pipeline.</p>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Frage 5 — Eigenes Live-Transkript</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung</span>
+            Welche Möglichkeiten fallen dir ein, ein Transkript des Calls zu erstellen — und warum wäre ein eigenes Transkript sinnvoll?
+          </blockquote>
+          <p><strong>Was wir umsetzen:</strong></p>
+          <ul>
+            <li><strong>Live-Transkript</strong> — Browser + Server-Backup während des Realtime-Gesprächs</li>
+            <li><strong>Kein Vendor-Transkript</strong> — volle Kontrolle, EU-Region, HR-nachvollziehbar</li>
+            <li><strong>Post-Call-Analyse</strong> — strukturiertes JSON aus dem Live-Transkript</li>
+          </ul>
+          <p class="docs-note">Transkript im Frontend + Bewerberprotokoll in Admin → Bewerber (identisch mit Slack).</p>
+          <p><strong>Warum eigenes Transkript?</strong> EU-Region, HR-Nachvollziehbarkeit, identische Basis für Analyse und Slack.</p>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Bonus A — Keine Daten in die USA</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung (Bonus)</span>
+            Wie könnte man das Setup aufsetzen, sodass keinerlei Daten in die USA gesendet werden — bzw. welche Punkte sollte man hierbei beachten?
+          </blockquote>
+          <p><strong>Umsetzung mit Stelle <code>ki-manager</code>:</strong></p>
+          <ol>
+            <li><strong>Live-Gespräch:</strong> Azure OpenAI Realtime (<code>swedencentral</code>, gpt-realtime-mini)</li>
+            <li><strong>Post-Call-Analyse:</strong> Azure OpenAI (<code>gpt-5.4-mini</code>, <code>swedencentral</code> — gleiche EU-Resource wie Realtime)</li>
+            <li><strong>Backend (Deploy):</strong> AWS <code>eu-central-1</code> — ECS Fargate, ALB, CloudFront, DynamoDB, S3 (Static)</li>
+            <li><strong>Azure Realtime EU</strong> — Audio End-to-End in Sweden Central</li>
+            <li><strong>Slack</strong> — verbleibender US-Kanal; Alternative: Teams (EU-Tenant)</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="docs-block">
+        <summary>Bonus B — AWS im Setup</summary>
+        <div class="docs-body">
+          <blockquote class="docs-question">
+            <span class="docs-question-label">Aufgabenstellung (Bonus)</span>
+            Wie könnte man AWS im Rahmen des Setups nutzen — und was sollte man dabei beachten?
+          </blockquote>
+          <p>AWS + Realtime-Engine (WebSocket-pflichtig):</p>
+          <pre class="docs-pre">Bewerber (Browser)
+    ↕ WebSocket PCM 24 kHz
+Express / ECS Fargate (eu-central-1)
+    ├─ /agent/realtime-ws     → Azure OpenAI Realtime (EU)
+    ├─ /agent/finish          → Azure gpt-5.4-mini Analyse
+    ├─ /voice-preview         → Stimmen-Test im Admin
+    ├─ /jobs                  → DynamoDB / jobs.json
+    └─ /applicants            → DynamoDB + Slack
+S3 + CloudFront + ALB         → admin.html + interview.html</pre>
+        </div>
+      </details>
+    </section>
+    </div>
+
+    <div class="page-panel" data-page="prompt" hidden>
+    <section class="card docs-section" id="prompt-docs">
+      <h2 class="docs-title">LLM · <em>Prompts</em></h2>
+      <p class="prompt-intro">Transparenz für HR und Entwickler: hier siehst du die <strong>wirksamen Anweisungen</strong>, die an Azure OpenAI gesendet werden — getrennt nach <strong>Live-Interview</strong> (Realtime) und <strong>Post-Call-Analyse</strong>.</p>
+      <div id="prompt-content"><div class="empty">Lade Prompts…</div></div>
+    </section>
+    </div>
+
+    <div class="page-panel" data-page="stack" hidden>
+    <section class="card tech-section" id="tech-stack">
+      <h2 class="docs-title">Tech <em>Stack</em></h2>
+      <p class="docs-intro">Technologien der <strong>fertigen FirstCall HR-Bot-Lösung</strong> — EU-first. Lokal auf Port 3001 lauffähig; Produktion über ECS Fargate in AWS <code>eu-central-1</code>.</p>
+
+      <div class="tech-grid">
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>FirstCall App</h3>
+            <span class="tech-tag tech-tag-eu">Eigenentwicklung</span>
+          </div>
+          <p class="tech-card-type">HR-Erstgespräch für KI-Manager</p>
+          <p>Admin zum Stimmen-Vergleich, Interview-Seite für Bewerber, Post-Call-Protokoll in Admin und Slack. Gesprächsführung an Everlast-Stellenbeschreibung und 6-Block-Interview angepasst.</p>
+          <ul>
+            <li>Node.js 20 · Express · WebSocket-Proxy</li>
+            <li>Frontend: HTML, CSS, JavaScript — ohne Frameworks</li>
+            <li>Interviewer Alex/Anna je nach Stimme · Testhören im Admin</li>
+          </ul>
+        </article>
+
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>Amazon Web Services</h3>
+            <span class="tech-tag tech-tag-eu">eu-central-1</span>
+          </div>
+          <p class="tech-card-type">Cloud-Deployment</p>
+          <p>Realtime braucht WebSocket → ECS Fargate hinter ALB, nicht reines API Gateway. Frontend über CloudFront, Daten in DynamoDB.</p>
+          <ul>
+            <li>ECS Fargate + Application Load Balancer</li>
+            <li>DynamoDB (Stellen + Bewerberprotokolle, SSE)</li>
+            <li>S3 + CloudFront · Deploy: <code>scripts/deploy-aws.sh</code></li>
+          </ul>
+        </article>
+
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>Azure OpenAI Realtime</h3>
+            <span class="tech-tag tech-tag-eu">Sweden Central</span>
+          </div>
+          <p class="tech-card-type">Live-Gespräch — Audio End-to-End</p>
+          <p><code>gpt-realtime-mini</code> in <strong>Sweden Central</strong> (Azure EU). Browser streamt Mikrofon per WebSocket; Server proxyt zu Azure (Keys nie im Browser).</p>
+          <ul>
+            <li>Stimmen: Marin (Anna), Ash/Echo (Alex), Coral (Anna)</li>
+            <li><code>/agent/realtime-ws</code> · Server-VAD · Turn-Taking im Modell</li>
+            <li><code>/voice-preview</code> für Admin-Testhören</li>
+          </ul>
+        </article>
+
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>Azure OpenAI (Analyse)</h3>
+            <span class="tech-tag tech-tag-eu">Sweden Central</span>
+          </div>
+          <p class="tech-card-type">Post-Call-Bewertung</p>
+          <p><code>gpt-5.4-mini</code> in <strong>Sweden Central</strong> (Azure EU, gleiche Resource wie Realtime). Erzeugt nach dem Gespräch das strukturierte Bewerberprotokoll (Scores, Empfehlung, Everlast-Passung) für Slack und Admin.</p>
+        </article>
+
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>Slack</h3>
+            <span class="tech-tag tech-tag-us">USA</span>
+          </div>
+          <p class="tech-card-type">HR-Benachrichtigung</p>
+          <p>Formatiertes Bewerberprotokoll nach jedem Interview. Webhook nur serverseitig.</p>
+        </article>
+
+        <article class="tech-card">
+          <div class="tech-card-head">
+            <h3>Lokale Entwicklung</h3>
+            <span class="tech-tag">Rechner</span>
+          </div>
+          <p class="tech-card-type">Fertig testbar — kein Tunnel nötig</p>
+          <p>Vollständiger Flow: Interview → Analyse → Admin + Slack.</p>
+          <ul>
+            <li><code>npm run dev:local</code> → Port 3001</li>
+            <li>Stellen &amp; Bewerber: <code>data/jobs.json</code>, <code>data/applicants.json</code></li>
+            <li>Azure + Slack Keys in <code>.env</code></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div id="app-loading" class="app-loading" hidden aria-live="polite" aria-busy="true">
+    <div class="app-loading-spinner" role="status" aria-label="Lädt"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/agent-defaults.js?v=7"></script>
+  <script src="/js/config.js"></script>
+  <script>
+    const API = window.APP_CONFIG.apiUrl;
+    const FRONT = window.APP_CONFIG.frontendUrl;
+    const form = document.getElementById("form");
+    const load = (fn) => window.AppLoading.wrap(fn);
+
+    let editingJob = null;
+
+    initVariantAdminForm(form);
+    initPageTabs();
+    resetVariantForm();
+
+    document.getElementById("cancel-edit").onclick = () => resetVariantForm();
+
+    let previewAudio = null;
+    let previewObjectUrl = null;
+
+    function stopPreviewAudio() {
+      try {
+        previewAudio?.pause();
+      } catch (_) {}
+      previewAudio = null;
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+    }
+
+    function previewSentenceForVoice(voiceId) {
+      const v = window.AGENT_DEFAULTS.REALTIME_VOICES.find((x) => x.id === voiceId);
+      const name = v?.interviewerName || "Alex";
+      return `Guten Tag, ich bin ${name} von Everlast AI. So würde ich im Erstgespräch klingen.`;
+    }
+
+    document.getElementById("preview-voice").onclick = async () => {
+      try {
+        await load(async () => {
+          stopPreviewAudio();
+          const voice = formField("realtimeVoice").value || window.AGENT_DEFAULTS.DEFAULT_REALTIME_VOICE;
+          const res = await apiFetch(`${API}/voice-preview`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              realtimeVoice: voice,
+              text: previewSentenceForVoice(voice),
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || "Testhören fehlgeschlagen");
+          }
+          const blob = await res.blob();
+          previewObjectUrl = URL.createObjectURL(blob);
+          previewAudio = new Audio(previewObjectUrl);
+          previewAudio.onended = () => {
+            stopPreviewAudio();
+            toast("Vorschau beendet");
+          };
+          await previewAudio.play();
+          toast("Spielt Vorschau…");
+        });
+      } catch (e) {
+        toast(e.message || "Testhören fehlgeschlagen");
+      }
+    };
+
+    function formField(name) {
+      return form.elements[name] || form.querySelector(`[name="${name}"]`);
+    }
+
+    function initVariantAdminForm(formEl) {
+      const d = window.AGENT_DEFAULTS;
+      const voiceSel = formField("realtimeVoice");
+      if (voiceSel) {
+        voiceSel.innerHTML = d.REALTIME_VOICES.map(
+          (v) => `<option value="${v.id}">${escapeHtml(v.label)}</option>`
+        ).join("");
+      }
+    }
+
+    function variantLabel(job) {
+      const voice = job.realtimeVoice || "marin";
+      const v = window.AGENT_DEFAULTS.REALTIME_VOICES.find((x) => x.id === voice);
+      const name = job.interviewerName || v?.interviewerName || "Alex";
+      const voiceLabel = v?.label || voice;
+      return `${name} · ${voiceLabel}`;
+    }
+
+    function resetVariantForm() {
+      const d = window.AGENT_DEFAULTS;
+      editingJob = null;
+      formField("jobId").value = "";
+      formField("realtimeVoice").value = d.DEFAULT_REALTIME_VOICE;
+      document.getElementById("form-title").textContent = "Neue Variante";
+      document.getElementById("submit-btn").textContent = "Variante anlegen →";
+      document.getElementById("cancel-edit").style.display = "none";
+      document.querySelectorAll(".job-card").forEach((card) => card.classList.remove("job-card-active"));
+    }
+
+    function fillVariantForm(job) {
+      editingJob = job;
+      formField("jobId").value = job.jobId;
+      formField("realtimeVoice").value = job.realtimeVoice || window.AGENT_DEFAULTS.DEFAULT_REALTIME_VOICE;
+      document.getElementById("form-title").textContent = variantLabel(job);
+      document.getElementById("submit-btn").textContent = "Speichern";
+      document.getElementById("cancel-edit").style.display = "inline-flex";
+      document.querySelectorAll(".job-card").forEach((card) => {
+        card.classList.toggle("job-card-active", card.dataset.jobId === job.jobId);
+      });
+    }
+
+    function variantPayloadFromForm() {
+      return { realtimeVoice: formField("realtimeVoice").value };
+    }
+
+    function initPageTabs() {
+      const tabs = document.querySelectorAll(".nav-page-tab");
+      const panels = document.querySelectorAll(".page-panel");
+      tabs.forEach((tab) => {
+        tab.onclick = () => {
+          const page = tab.dataset.page;
+          tabs.forEach((t) => {
+            const on = t === tab;
+            t.classList.toggle("active", on);
+            t.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          panels.forEach((p) => {
+            const on = p.dataset.page === page;
+            p.classList.toggle("active", on);
+            p.hidden = !on;
+          });
+          document.body.dataset.adminPage = page;
+          if (page === "prompt") loadPrompts();
+        };
+      });
+    }
+
+    function promptSection(title, subtitle, text) {
+      return `<details class="docs-block">
+        <summary>${escapeHtml(title)}</summary>
+        <div class="docs-body">
+          ${subtitle ? `<p class="docs-note">${escapeHtml(subtitle)}</p>` : ""}
+          <pre class="prompt-block">${escapeHtml(text || "—")}</pre>
+        </div>
+      </details>`;
+    }
+
+    async function loadPrompts() {
+      const root = document.getElementById("prompt-content");
+      if (!root) return;
+      root.innerHTML = '<div class="empty">Lade Prompts…</div>';
+      try {
+        const res = await apiFetch(`${API}/prompts?jobId=ki-manager&_=${Date.now()}`);
+        if (!res.ok) throw new Error(String(res.status));
+        const p = await res.json();
+        const sources = (p.sources || [])
+          .map((s) => `<li><code>${escapeHtml(s.file)}</code> — ${escapeHtml(s.role)}</li>`)
+          .join("");
+        root.innerHTML = `
+          ${promptSection("1 · Begrüßung (firstMessage)", "Erster gesprochener Satz beim Interview-Start.", p.live?.firstMessage)}
+          ${promptSection("2 · Live-Interview — Kern System-Prompt", "Enthält 6 Blöcke, Block-Checkliste, Everlast-/Stellenkontext und Fragenpool.", p.live?.coreSystemPrompt)}
+          ${promptSection("3 · Live-Interview — vollständige Realtime-Instructions", "Was Azure Realtime zur Session erhält (System-Prompt + Live-Regeln + Begrüßung).", p.live?.fullInstructions)}
+          ${promptSection("4 · Abschluss (endCallMessage)", "Exakter Satz zum Beenden nach Block 6.", p.live?.endCallMessage)}
+          ${promptSection("5 · Post-Call-Analyse", "Wird nach Gesprächsende mit echtem Transkript gesendet (JSON-Modus). Platzhalter im Beispiel.", p.analysis?.promptTemplate)}
+          <details class="docs-block">
+            <summary>6 · Quellen im Repository</summary>
+            <div class="docs-body">
+              <ul class="prompt-sources">${sources}</ul>
+            </div>
+          </details>`;
+      } catch {
+        root.innerHTML = '<div class="empty">Prompts konnten nicht geladen werden.</div>';
+      }
+    }
+
+    function toast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    function interviewUrl(id) {
+      return `${FRONT}/interview.html?id=${id}`;
+    }
+
+    async function loadJobs() {
+      const list = document.getElementById("list");
+      return load(async () => {
+        try {
+          const res = await apiFetch(`${API}/jobs?_=${Date.now()}`);
+          const { jobs } = await res.json();
+          if (!jobs?.length) {
+            list.innerHTML = '<div class="empty">Noch keine Varianten.</div>';
+            return;
+          }
+          list.innerHTML = jobs.map((j) => `
+            <div class="job-card" data-job-id="${escapeHtml(j.jobId)}">
+              <div class="job-card-head">
+                <div class="job-title">${escapeHtml(variantLabel(j))}${j.isDefault ? ' <span style="color:var(--accent);font-size:11px">· Standard</span>' : ""}</div>
+              </div>
+              <div class="job-meta" style="font-size:12px;color:var(--muted);margin-bottom:8px">${escapeHtml(j.position || "KI-Manager")} · ${escapeHtml(j.location || "Remote")}</div>
+              <div class="job-stack-lines">${stackLinesHtml(j)}</div>
+              <div class="job-url" data-url="${interviewUrl(j.jobId)}" title="Klicken zum Kopieren">${interviewUrl(j.jobId)}</div>
+              <div class="job-card-actions">
+                <button type="button" class="btn btn-primary" data-edit="${escapeHtml(j.jobId)}">Bearbeiten</button>
+                <a class="btn btn-ghost" href="${interviewUrl(j.jobId)}" target="_blank" rel="noopener">Interview</a>
+                ${j.isDefault ? "" : `<button type="button" class="btn btn-danger" data-del="${escapeHtml(j.jobId)}">Löschen</button>`}
+              </div>
+            </div>`).join("");
+
+          list.querySelectorAll(".job-url").forEach((el) => {
+            el.onclick = () => {
+              navigator.clipboard.writeText(el.dataset.url);
+              toast("URL kopiert");
+            };
+          });
+          list.querySelectorAll("[data-edit]").forEach((btn) => {
+            btn.onclick = () => load(async () => {
+              const res = await apiFetch(`${API}/jobs/${btn.dataset.edit}`);
+              const { job } = await res.json();
+              fillVariantForm(job);
+              form.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          });
+          list.querySelectorAll("[data-del]").forEach((btn) => {
+            btn.onclick = async () => {
+              if (!confirm("Variante löschen?")) return;
+              await load(async () => {
+                const res = await apiFetch(`${API}/jobs/${encodeURIComponent(btn.dataset.del)}`, { method: "DELETE" });
+                if (!res.ok) throw new Error(`Löschen fehlgeschlagen (${res.status})`);
+                if (formField("jobId").value === btn.dataset.del) resetVariantForm();
+                await loadJobs();
+              });
+            };
+          });
+        } catch {
+          list.innerHTML = '<div class="empty">API nicht erreichbar.</div>';
+        }
+      });
+    }
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      await load(async () => {
+        const jobId = formField("jobId")?.value?.trim();
+        const body = variantPayloadFromForm();
+        const isEdit = Boolean(jobId);
+        const res = await apiFetch(`${API}/jobs${isEdit ? `/${jobId}` : ""}`, {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          toast(err.error || "Speichern fehlgeschlagen");
+          return;
+        }
+        const { job } = await res.json();
+        await loadJobs();
+        fillVariantForm(job);
+        navigator.clipboard.writeText(interviewUrl(job.jobId));
+        toast(isEdit ? "Gespeichert" : "Variante angelegt");
+      });
+    };
+
+    loadJobs();
+    loadApplicants();
+
+    function stackLinesHtml(job) {
+      const voice = job.realtimeVoice || "marin";
+      const label = window.AGENT_DEFAULTS.REALTIME_VOICES.find((v) => v.id === voice)?.label || voice;
+      return `<div class="stack-line" style="font-size:12px;color:var(--muted)">${escapeHtml(label)}</div>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatApplicantDate(iso) {
+      if (!iso) return "–";
+      return new Date(iso).toLocaleString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+      });
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds) return "–";
+      const m = Math.max(1, Math.round(seconds / 60));
+      return `${m} Min.`;
+    }
+
+    function recommendationClass(rec) {
+      if (rec === "weiter_zum_zweitgespraech") return "applicant-rec-weiter";
+      if (rec === "ablehnung") return "applicant-rec-ablehnung";
+      if (rec === "offen_weitere_pruefung") return "applicant-rec-offen";
+      return "applicant-rec-unknown";
+    }
+
+    function scoreLine(label, score) {
+      if (typeof score !== "number") return "";
+      const filled = "●".repeat(Math.round(score));
+      const empty = "○".repeat(5 - Math.round(score));
+      return `<div>${escapeHtml(label)}: ${filled}${empty} (${score}/5)</div>`;
+    }
+
+    function renderApplicantDetails(a) {
+      const d = a.structuredData || {};
+      const scores = d.scores || {};
+      const strengths = (d.keyStrengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("");
+      const concerns = (d.concerns || []).map((c) => `<li>${escapeHtml(c)}</li>`).join("");
+      const everlastHighlights = (d.everlastHighlights || []).map((h) => `<li>${escapeHtml(h)}</li>`).join("");
+      const blocks = d.interviewBlocksCovered || {};
+      const blockLabels = {
+        kennenlernen: "Kennenlernen",
+        motivation: "Motivation",
+        erfahrung: "Erfahrung",
+        arbeitsweise: "Arbeitsweise",
+        verfuegbarkeitGehalt: "Verfügbarkeit & Gehalt",
+        bewerberfragen: "Bewerberfragen",
+      };
+      const blocksHtml = Object.entries(blockLabels)
+        .map(([key, label]) => {
+          const ok = blocks[key];
+          if (ok === undefined) return "";
+          return `<span class="block-chip ${ok ? "ok" : "miss"}">${escapeHtml(label)} ${ok ? "✓" : "–"}</span>`;
+        })
+        .filter(Boolean)
+        .join(" ");
+      const scoresHtml = [
+        scoreLine("Kommunikation", scores.communication),
+        scoreLine("Fachliche Passung", scores.technicalFit),
+        scoreLine("Motivation", scores.motivation),
+        scoreLine("Kulturfit", scores.cultureFit),
+      ].filter(Boolean).join("");
+
+      return `
+        ${a.summary ? `<p><strong>Zusammenfassung:</strong><br>${escapeHtml(a.summary)}</p>` : ""}
+        ${d.everlastFitSummary ? `<p><strong>Everlast-Passung:</strong><br>${escapeHtml(d.everlastFitSummary)}</p>` : ""}
+        ${blocksHtml ? `<div class="applicant-blocks"><strong>Interview-Blöcke:</strong> ${blocksHtml}</div>` : ""}
+        ${scoresHtml ? `<div class="applicant-scores"><strong>Bewertung</strong>${scoresHtml}</div>` : ""}
+        ${d.voiceAiExperience ? `<p><strong>Voice-AI:</strong> ${escapeHtml(d.voiceAiExperience)}</p>` : ""}
+        ${d.automationExperience ? `<p><strong>Automatisierung/KI:</strong> ${escapeHtml(d.automationExperience)}</p>` : ""}
+        ${d.remoteReadiness ? `<p><strong>Remote:</strong> ${escapeHtml(d.remoteReadiness)}</p>` : ""}
+        ${d.clientFacingFit ? `<p><strong>Kunden/Beratung:</strong> ${escapeHtml(d.clientFacingFit)}</p>` : ""}
+        ${everlastHighlights ? `<p><strong>Everlast-Highlights</strong></p><ul>${everlastHighlights}</ul>` : ""}
+        <p><strong>Verfügbarkeit:</strong> ${escapeHtml(d.availability || "–")}<br>
+        <strong>Gehaltsvorstellung:</strong> ${escapeHtml(d.salaryExpectation || "–")}</p>
+        ${strengths ? `<p><strong>Stärken</strong></p><ul>${strengths}</ul>` : ""}
+        ${concerns ? `<p><strong>Bedenken</strong></p><ul>${concerns}</ul>` : ""}
+        ${d.recommendationReason ? `<p><strong>Begründung:</strong><br>${escapeHtml(d.recommendationReason)}</p>` : ""}
+        ${a.batchTranscript ? `<p><strong>Batch-Transkript (revisionssicher):</strong><br><span class="batch-transcript">${escapeHtml(a.batchTranscript)}</span></p>` : ""}
+        ${a.recordingUrl ? `<p><strong>Recording:</strong> ${escapeHtml(a.recordingStorage || "–")} · ${a.recordingUrl.startsWith("/") ? `<a href="${escapeHtml(a.recordingUrl)}" target="_blank" rel="noopener">WAV abspielen</a>` : escapeHtml(a.recordingUrl)}</p>` : ""}
+        ${a.slackText ? `<div class="applicant-slack-preview"><strong>Slack-Text:</strong> ${escapeHtml(a.slackText)}</div>` : ""}
+        <div class="applicant-actions">
+          <button type="button" class="btn btn-danger" data-del-applicant="${escapeHtml(a.callId)}">Löschen</button>
+        </div>`;
+    }
+
+    async function loadApplicants() {
+      const list = document.getElementById("applicants-list");
+      if (!list) return;
+      try {
+        const res = await apiFetch(`${API}/applicants?_=${Date.now()}`);
+        const { applicants } = await res.json();
+        if (!applicants?.length) {
+          list.innerHTML = '<div class="empty">Noch keine Bewerber — Protokolle erscheinen nach abgeschlossenen Interviews.</div>';
+          return;
+        }
+        list.innerHTML = applicants.map((a) => `
+          <article class="applicant-item" data-call-id="${escapeHtml(a.callId)}">
+            <div class="applicant-head" data-toggle-applicant="${escapeHtml(a.callId)}">
+              <div class="applicant-head-main">
+                <div class="applicant-name">${escapeHtml(a.candidateName || "Unbekannt")}</div>
+                <div class="applicant-meta">
+                  ${escapeHtml(a.position || "–")} · ${formatApplicantDate(a.createdAt)} · ${formatDuration(a.durationSeconds)}
+                  ${a.jobId ? ` · Stelle: ${escapeHtml(a.jobId)}` : ""}
+                </div>
+              </div>
+              <span class="applicant-rec ${recommendationClass(a.recommendation)}">${escapeHtml(a.recommendationLabel || "–")}</span>
+            </div>
+            <div class="applicant-body" hidden>${renderApplicantDetails(a)}</div>
+          </article>`).join("");
+
+        list.querySelectorAll("[data-toggle-applicant]").forEach((head) => {
+          head.onclick = () => {
+            const body = head.parentElement.querySelector(".applicant-body");
+            if (body) body.hidden = !body.hidden;
+          };
+        });
+        list.querySelectorAll("[data-del-applicant]").forEach((btn) => {
+          btn.onclick = async (e) => {
+            e.stopPropagation();
+            if (!confirm("Bewerberprotokoll löschen?")) return;
+            await load(async () => {
+              const res = await apiFetch(`${API}/applicants/${encodeURIComponent(btn.dataset.delApplicant)}`, { method: "DELETE" });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || `Löschen fehlgeschlagen (${res.status})`);
+              }
+              toast("Gelöscht");
+              await loadApplicants();
+            });
+          };
+        });
+      } catch {
+        list.innerHTML = '<div class="empty">Bewerber konnten nicht geladen werden.</div>';
+      }
+    }
+  </script>
+</body>
+</html>

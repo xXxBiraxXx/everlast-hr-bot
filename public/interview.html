@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FirstCall · Erstgespräch</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+  <style>
+    .interview-main { max-width: 480px; margin: 0 auto; padding: 40px 20px; text-align: center; }
+    .orb-wrap { width: 180px; height: 180px; margin: 32px auto; position: relative; }
+    .orb-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--border); transition: .4s; }
+    .orb-ring.r2 { inset: 14px; opacity: .5; }
+    .orb-core {
+      position: absolute; inset: 36px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      display: grid; place-items: center;
+    }
+    [data-state="speak"] .orb-core { background: var(--accent-dim); border-color: rgba(250,239,112,.3); box-shadow: 0 0 40px rgba(250,239,112,.2); }
+    [data-state="listen"] .orb-core { border-color: rgba(139,233,253,.3); box-shadow: 0 0 40px rgba(139,233,253,.15); }
+    [data-state="connecting"] .orb-ring.r1 { border-color: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 50% { transform: scale(1.03); opacity: .7; } }
+    .mic { width: 36px; stroke: var(--muted); fill: none; stroke-width: 1.5; }
+    [data-state="speak"] .mic { stroke: var(--accent); }
+    [data-state="listen"] .mic { stroke: var(--listen); }
+    .status { font-size: 15px; font-weight: 600; min-height: 24px; margin-bottom: 16px; }
+    .status.is-hidden { display: none !important; }
+    .status.is-hidden.is-error { display: block !important; }
+    .mic-picker { text-align: left; margin: 0 0 20px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .mic-picker label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .mic-picker select { width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; padding: 0 10px; }
+    .status-timer { font-weight: 400; color: var(--dim); font-size: 13px; margin-left: 8px; }
+    .transcript-panel {
+      text-align: left; max-height: 40vh; overflow-y: auto;
+      margin: 0 0 20px; padding: 12px 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; font-size: 13px; line-height: 1.5;
+    }
+    .transcript-panel.is-hidden { display: none !important; }
+    .transcript-panel:empty { display: none; }
+    .tx-line { margin-bottom: 10px; }
+    .tx-label { font-weight: 600; color: var(--accent); margin-right: 6px; }
+    .tx-label.user { color: var(--listen); }
+    .btn-row { display: flex; gap: 10px; margin-top: 8px; }
+    .btn-end { flex: 1; background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-start { width: 100%; height: 52px; }
+    .timer { color: var(--dim); font-size: 13px; margin-top: 16px; font-variant-numeric: tabular-nums; }
+    .done-card { padding: 24px 20px; margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    .done-card.error h2 { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="brand">FirstCall</div>
+    <div class="timer" id="timer"></div>
+    <div class="product-title">FirstCall</div>
+  </nav>
+
+  <div id="app" class="interview-main" data-state="idle">
+    <div id="loading">Lade Interview…</div>
+    <div id="content" style="display:none">
+      <div class="eyebrow" style="font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;">Erstgespräch</div>
+      <h1 id="jobTitle">—</h1>
+      <p class="sub" id="jobSub"></p>
+
+      <div class="orb-wrap">
+        <div class="orb-ring r1"></div>
+        <div class="orb-ring r2"></div>
+        <div class="orb-core">
+          <svg class="mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08A6.99 6.99 0 0018 11h-1z"/></svg>
+        </div>
+      </div>
+
+      <div class="status" id="status">Bereit<span class="status-timer" id="statusTimer"></span></div>
+      <div class="transcript-panel" id="transcript"></div>
+
+      <div id="controls">
+        <div class="mic-picker" id="micPicker">
+          <label for="micSelect">Mikrofon</label>
+          <select id="micSelect"></select>
+        </div>
+        <button class="btn btn-primary btn-start" id="start">Gespräch starten →</button>
+      </div>
+      <div id="doneCard" style="display:none"></div>
+    </div>
+    <div id="error" class="err" style="display:none"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/realtime-interview.js"></script>
+  <script>
+    (function () {
+      /** Debug: Live-Transkript einblenden — für Produktion false lassen */
+      const SHOW_LIVE_TRANSCRIPT = true;
+      /** Status-Text („Ich höre zu“, „Bereit“ …) — für Produktion false lassen */
+      const SHOW_STATUS_LINE = false;
+
+      const params = new URLSearchParams(location.search);
+      const jobId = params.get("id") || "ki-manager";
+      const API = window.APP_CONFIG.apiUrl;
+      const MIC_KEY = "firstcall-mic-id";
+
+      let job = null;
+      let sessionId = null;
+      let messages = [];
+      let running = false;
+      let finishing = false;
+      let endCallPending = false;
+      let realtimeSession = null;
+      let startTs = 0;
+      let timerId = null;
+      let secs = 0;
+      let selectedMicId = localStorage.getItem(MIC_KEY) || "";
+      let assistantDraftBubble = null;
+      let agentName = "Alex";
+
+      const app = document.getElementById("app");
+      const statusEl = document.getElementById("status");
+      if (!SHOW_STATUS_LINE) statusEl.classList.add("is-hidden");
+      const transcriptEl = document.getElementById("transcript");
+      if (!SHOW_LIVE_TRANSCRIPT) transcriptEl.classList.add("is-hidden");
+      const controlsEl = document.getElementById("controls");
+      const doneCardEl = document.getElementById("doneCard");
+      const timerEl = document.getElementById("timer");
+
+      const STATUS = {
+        idle: "Bereit",
+        connecting: "Verbinde…",
+        listen: "Ich höre zu",
+        done: "Interview abgeschlossen",
+      };
+
+      function statusText(s) {
+        if (s === "speak") return `${agentName} spricht…`;
+        return STATUS[s] || s;
+      }
+
+      function showStatusError(msg) {
+        statusEl.textContent = msg;
+        statusEl.classList.add("is-error");
+        statusEl.classList.remove("is-hidden");
+      }
+
+      function setState(s) {
+        app.dataset.state = s;
+        if (SHOW_STATUS_LINE) {
+          statusEl.classList.remove("is-error");
+          statusEl.textContent = statusText(s);
+        } else {
+          statusEl.classList.remove("is-error");
+          statusEl.classList.add("is-hidden");
+        }
+        if (s === "listen" || s === "speak" || s === "connecting") updateTimerDisplay();
+      }
+
+      function updateTimerDisplay() {
+        const t = document.getElementById("statusTimer");
+        if (t && startTs) t.textContent = ` · ${String(secs).padStart(2, "0")}:${String(Math.floor((Date.now() - startTs) / 1000) % 60).padStart(2, "0")}`;
+        timerEl.textContent = startTs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
+      }
+
+      function appendTranscript(role, text) {
+        if (!SHOW_LIVE_TRANSCRIPT) return null;
+        const line = document.createElement("div");
+        line.className = "tx-line";
+        const label = document.createElement("span");
+        label.className = "tx-label" + (role === "user" ? " user" : "");
+        label.textContent = role === "user" ? "Sie" : agentName;
+        line.append(label, document.createTextNode(text));
+        transcriptEl.appendChild(line);
+        transcriptEl.scrollTop = transcriptEl.scrollHeight;
+        return line;
+      }
+
+      function wsUrl() {
+        return API.replace(/^http/i, "ws") + "/agent/realtime-ws";
+      }
+
+      async function refreshMicList() {
+        const sel = document.getElementById("micSelect");
+        if (!navigator.mediaDevices?.enumerateDevices) return;
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const mics = devices.filter((d) => d.kind === "audioinput");
+        sel.innerHTML = mics.map((d) =>
+          `<option value="${d.deviceId}">${d.label || "Mikrofon " + d.deviceId.slice(0, 6)}</option>`
+        ).join("");
+        if (selectedMicId && [...sel.options].some((o) => o.value === selectedMicId)) {
+          sel.value = selectedMicId;
+        }
+      }
+
+      async function loadJob() {
+        const res = await apiFetch(`${API}/jobs/${jobId}`);
+        if (!res.ok) throw new Error("Stelle nicht gefunden");
+        const { job: j } = await res.json();
+        job = j;
+        agentName = job.interviewerName || "Alex";
+        document.getElementById("jobTitle").innerHTML =
+          `${job.title} <em style="color:var(--accent);font-style:italic">Interview</em>`;
+        document.getElementById("jobSub").textContent =
+          `${job.location || "Remote"} · ${job.position || "KI-Manager"}`;
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("content").style.display = "block";
+      }
+
+      function stopSession() {
+        try { realtimeSession?.stop?.(); } catch (_) {}
+        realtimeSession = null;
+      }
+
+      async function finishFlow() {
+        if (finishing) return;
+        finishing = true;
+        running = false;
+
+        let transcript = realtimeSession?.getMessages?.() || messages;
+        if (realtimeSession?.stopWithTranscript) {
+          try {
+            transcript = await realtimeSession.stopWithTranscript();
+          } catch (_) {
+            realtimeSession?.stop?.();
+          }
+        } else {
+          realtimeSession?.stop?.();
+        }
+        realtimeSession = null;
+
+        setState("done");
+        controlsEl.style.display = "none";
+        doneCardEl.style.display = "block";
+        doneCardEl.className = "done-card";
+        doneCardEl.innerHTML = "<h2>Speichere Protokoll…</h2>";
+        clearInterval(timerId);
+
+        if (!transcript?.length) {
+          doneCardEl.className = "done-card error";
+          doneCardEl.innerHTML =
+            "<h2>Kein Transkript</h2><p>Das Gespräch enthielt keine erfassten Nachrichten — bitte erneut starten.</p>" +
+            '<button class="btn btn-primary btn-start" id="reloadBtn">Neues Gespräch</button>';
+          document.getElementById("reloadBtn")?.addEventListener("click", () => location.reload());
+          return;
+        }
+
+        try {
+          const res = await apiFetch(`${API}/agent/finish`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jobId,
+              transcript,
+              durationSeconds: startTs ? Math.round((Date.now() - startTs) / 1000) : secs,
+              sessionId,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Speichern fehlgeschlagen");
+          const slackNote = data.slackSent === false ? " (Slack nicht gesendet — Webhook prüfen)" : "";
+          doneCardEl.innerHTML =
+            `<h2>Interview abgeschlossen</h2><p>Protokoll gespeichert &amp; an HR gesendet${slackNote}</p>` +
+            '<button class="btn btn-primary btn-start" id="reloadBtn">Neues Gespräch</button>';
+        } catch (e) {
+          doneCardEl.className = "done-card error";
+          doneCardEl.innerHTML = `<h2>Fehler</h2><p>${e.message}</p>` +
+            '<button class="btn btn-primary btn-start" id="reloadBtn">Erneut versuchen</button>';
+        }
+        document.getElementById("reloadBtn")?.addEventListener("click", () => location.reload());
+      }
+
+      function scheduleFinishAfterEndCall() {
+        endCallPending = true;
+        setTimeout(() => {
+          if (!finishing) finishFlow();
+        }, 4500);
+      }
+
+      async function startInterview() {
+        document.getElementById("micPicker").hidden = true;
+        running = true;
+        finishing = false;
+        endCallPending = false;
+        sessionId = `sess-${Date.now()}`;
+        messages = [];
+        transcriptEl.innerHTML = "";
+        assistantDraftBubble = null;
+        doneCardEl.style.display = "none";
+        controlsEl.innerHTML = '<div class="btn-row"><button class="btn btn-end" id="endBtn">Beenden</button></div>';
+        document.getElementById("endBtn").onclick = () => finishFlow();
+
+        startTs = Date.now();
+        secs = 0;
+        timerId = setInterval(() => { secs++; updateTimerDisplay(); }, 1000);
+
+        setState("connecting");
+        realtimeSession = await window.RealtimeInterview.start({
+          wsUrl: wsUrl(),
+          jobId,
+          sessionId,
+          micId: selectedMicId,
+          setState,
+          onTranscript: (role, text) => {
+            if (SHOW_LIVE_TRANSCRIPT) {
+              if (role === "assistant" && assistantDraftBubble) {
+                const label = assistantDraftBubble.querySelector(".tx-label");
+                assistantDraftBubble.replaceChildren(label, document.createTextNode(text));
+                assistantDraftBubble = null;
+              } else {
+                appendTranscript(role, text);
+              }
+            }
+            const last = messages[messages.length - 1];
+            if (!(last?.role === role && last.content === text)) {
+              messages.push({ role, content: text });
+            }
+          },
+          onAssistantDelta: (text) => {
+            if (!SHOW_LIVE_TRANSCRIPT) return;
+            if (!assistantDraftBubble) {
+              assistantDraftBubble = appendTranscript("assistant", text);
+            } else {
+              const label = assistantDraftBubble.querySelector(".tx-label");
+              assistantDraftBubble.replaceChildren(label, document.createTextNode(text));
+            }
+            transcriptEl.scrollTop = transcriptEl.scrollHeight;
+          },
+          onEndCall: scheduleFinishAfterEndCall,
+          onStatus: (msg) => {
+            if (SHOW_STATUS_LINE) statusEl.textContent = msg;
+          },
+          onClosed: () => {
+            if (endCallPending && !finishing) finishFlow();
+          },
+          onError: (msg) => {
+            running = false;
+            stopSession();
+            setState("idle");
+            const text =
+              /429|rate limit|too many/i.test(msg)
+                ? "Azure Realtime vorübergehend ausgelastet. Bitte 1–2 Minuten warten und erneut starten."
+                : msg;
+            showStatusError(text);
+            controlsEl.innerHTML =
+              '<button class="btn btn-primary btn-start" id="retryStart">Erneut versuchen →</button>';
+            document.getElementById("retryStart").onclick = () => location.reload();
+          },
+        });
+      }
+
+      document.getElementById("micSelect").addEventListener("change", (e) => {
+        selectedMicId = e.target.value;
+        localStorage.setItem(MIC_KEY, selectedMicId);
+      });
+
+      document.getElementById("start").onclick = async () => {
+        try {
+          await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          showStatusError("Mikrofonzugriff erforderlich.");
+          return;
+        }
+        selectedMicId = document.getElementById("micSelect").value || selectedMicId;
+        document.getElementById("start").style.display = "none";
+        try {
+          await startInterview();
+        } catch (e) {
+          showStatusError(e.message || "Verbindung fehlgeschlagen");
+          document.getElementById("start").style.display = "";
+        }
+      };
+
+      loadJob().then(refreshMicList).catch((e) => {
+        document.getElementById("loading").style.display = "none";
+        const err = document.getElementById("error");
+        err.style.display = "block";
+        err.textContent = e.message;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Bewerberprotokoll",
+  "description": "Strukturiertes Protokoll nach Erstgespräch – wird via agent-engine.js (Azure OpenAI) extrahiert und an Slack gesendet",
+  "type": "object",
+  "properties": {
+    "candidateName": { "type": "string" },
+    "position": { "type": "string" },
+    "motivationSummary": { "type": "string" },
+    "experienceSummary": { "type": "string" },
+    "keyStrengths": { "type": "array", "items": { "type": "string" } },
+    "concerns": { "type": "array", "items": { "type": "string" } },
+    "scores": {
+      "type": "object",
+      "properties": {
+        "communication": { "type": "number", "minimum": 1, "maximum": 5 },
+        "technicalFit": { "type": "number", "minimum": 1, "maximum": 5 },
+        "motivation": { "type": "number", "minimum": 1, "maximum": 5 },
+        "cultureFit": { "type": "number", "minimum": 1, "maximum": 5 }
+      }
+    },
+    "salaryExpectation": { "type": "string" },
+    "availability": { "type": "string" },
+    "recommendation": {
+      "type": "string",
+      "enum": ["weiter_zum_zweitgespraech", "ablehnung", "offen_weitere_pruefung"]
+    },
+    "recommendationReason": { "type": "string" },
+    "notableQuotes": { "type": "array", "items": { "type": "string" } },
+    "everlastFitSummary": { "type": "string", "description": "2–3 Sätze: Passung zu Everlast AI (Beratung+Umsetzung, Voice/KI-Agenten, remote-first)" },
+    "voiceAiExperience": { "type": "string", "description": "Erfahrung mit Voice-AI/Telefon-KI — konkret aus dem Gespräch" },
+    "automationExperience": { "type": "string", "description": "Automatisierung/KI-Projekte — konkret aus dem Gespräch" },
+    "remoteReadiness": { "type": "string", "description": "Remote-Arbeitsweise, Selbstorganisation" },
+    "clientFacingFit": { "type": "string", "description": "Kundenkommunikation, Beratung, Erklärfähigkeit" },
+    "everlastHighlights": { "type": "array", "items": { "type": "string" }, "description": "Top-3 Punkte warum Everlast passen könnte" },
+    "interviewBlocksCovered": {
+      "type": "object",
+      "properties": {
+        "kennenlernen": { "type": "boolean" },
+        "motivation": { "type": "boolean" },
+        "erfahrung": { "type": "boolean" },
+        "arbeitsweise": { "type": "boolean" },
+        "verfuegbarkeitGehalt": { "type": "boolean" },
+        "bewerberfragen": { "type": "boolean" }
+      }
+    }
+  }
+}

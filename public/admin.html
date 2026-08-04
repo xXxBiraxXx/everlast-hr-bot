@@ -79,7 +79,7 @@
     <div class="page-panel" data-page="takehome" hidden>
     <section class="card docs-section" id="takehome-docs">
       <h2 class="docs-title">Take-Home · <em>Q&amp;A</em></h2>
-      <p class="docs-intro">Take-Home-Antworten zur <strong>fertigen FirstCall-Umsetzung</strong> — Azure OpenAI Realtime für Everlast AI (KI-Manager Erstgespräch). Stand: funktionsfähig lokal, deploy-fähig auf AWS EU.</p>
+      <p class="docs-intro">Take-Home-Antworten zur <strong>fertigen FirstCall-Umsetzung</strong> — Azure OpenAI Realtime für Everlast AI (KI-Manager Erstgespräch). Stand: funktionsfähig lokal, deploy-fähig auf AWS EU. <strong>Repo:</strong> <a href="https://github.com/xXxBiraxXx/everlast-hr-bot" target="_blank" rel="noopener">github.com/xXxBiraxXx/everlast-hr-bot</a></p>
 
       <details class="docs-block">
         <summary>Frage 1 — Bewertung & Bewerberprotokoll → Slack</summary>
@@ -157,13 +157,28 @@
             Welche Möglichkeiten gibt es, den „Delay" des Agents zu verringern, sodass schnelle Antworten geliefert werden?
           </blockquote>
           <p>Latenz kommt primär von der Realtime-Engine — nicht mehr von separaten STT/LLM/TTS-Schritten.</p>
+          <p><strong>Umsetzung heute (deploy-fähig, Keys serverseitig):</strong></p>
           <ul>
             <li><strong>Azure OpenAI Realtime</strong> — Audio End-to-End, ein Modell für Hören + Denken + Sprechen</li>
-            <li><strong>Server-seitiger WS-Proxy</strong> — Keys bleiben auf dem Server, Browser streamt PCM 24 kHz</li>
+            <li><strong>Server-seitiger WS-Proxy</strong> — Keys bleiben auf dem Server, Browser streamt PCM 24 kHz über ECS</li>
             <li><strong>Kurzer System-Prompt</strong> — 1–2 Sätze pro Turn; keine Live-Analyse</li>
             <li><strong>Post-call getrennt</strong> — Analyse blockiert nie den Live-Stream</li>
           </ul>
-          <p class="docs-note"><strong>Ergebnis:</strong> Antwortlatenz im Sekundenbereich statt 5–15 s bei der alten Pipeline.</p>
+          <p class="docs-note"><strong>Ergebnis heute:</strong> Antwortlatenz im Sekundenbereich statt 5–15 s bei der alten STT→LLM→TTS-Pipeline.</p>
+          <pre class="docs-pre">Heute (Live-Audio):  Browser → AWS (WS-Proxy) → Azure
+Post-Call:            Browser → AWS → Azure (Analyse) → Slack</pre>
+          <p><strong>Maximale Leistung (nächster Schritt):</strong> WS-Proxy und AWS komplett weglassen — Live-Audio und Post-Call direkt über Azure oder Firebase:</p>
+          <pre class="docs-pre">Ziel (Azure):     Browser ↔ Azure Realtime (WebRTC)
+                  Browser → Azure Chat (Analyse) → Slack
+
+Ziel (Firebase):  Browser ↔ Gemini Live (WebRTC)
+                  Browser → Gemini (Analyse) → Slack</pre>
+          <ul>
+            <li><strong>Azure-Stack</strong> — WebRTC + <code>gpt-realtime-2</code>; ephemeres Token serverseitig; Post-Call-Analyse direkt an Azure OpenAI (JSON), Speicherung z. B. Azure Cosmos DB oder Static Admin auf Azure Static Web Apps</li>
+            <li><strong>Firebase-Stack</strong> — Gemini Live per WebRTC; Post-Call via Gemini API; Firestore + Hosting + Cloud Functions (EU-Region) — kein AWS nötig</li>
+            <li><strong>AWS in diesem Szenario überflüssig</strong> — nur sinnvoll, wenn bewusst bestehende AWS-Infrastruktur genutzt wird (wie in unserer aktuellen Demo)</li>
+          </ul>
+          <p class="docs-note"><strong>Trade-off:</strong> Heute (AWS-Proxy) = schnell deploy-fähig mit vorhandener Cloud. Ziel (WebRTC + Azure/Firebase direkt) = minimale Latenz, weniger Hops, kein Relay-Server.</p>
         </div>
       </details>
 
@@ -236,7 +251,7 @@ S3 + CloudFront + ALB         → admin.html + interview.html</pre>
     <div class="page-panel" data-page="stack" hidden>
     <section class="card tech-section" id="tech-stack">
       <h2 class="docs-title">Tech <em>Stack</em></h2>
-      <p class="docs-intro">Technologien der <strong>fertigen FirstCall HR-Bot-Lösung</strong> — EU-first. Lokal auf Port 3001 lauffähig; Produktion über ECS Fargate in AWS <code>eu-central-1</code>.</p>
+      <p class="docs-intro">Technologien der <strong>fertigen FirstCall HR-Bot-Lösung</strong> — EU-first. Lokal auf Port 3001 lauffähig; Produktion über ECS Fargate in AWS <code>eu-central-1</code>. <strong>Repo:</strong> <a href="https://github.com/xXxBiraxXx/everlast-hr-bot" target="_blank" rel="noopener">github.com/xXxBiraxXx/everlast-hr-bot</a></p>
 
       <div class="tech-grid">
         <article class="tech-card">

@@ -2,6 +2,8 @@
 
 Automatisierter Erstgespräch-Agent für **Everlast AI** (Stelle KI-Manager). Live-Gespräch über **Azure OpenAI Realtime** (EU, Sweden Central), Post-Call-Analyse und Slack-Protokoll.
 
+**Repository:** https://github.com/xXxBiraxXx/everlast-hr-bot
+
 ## Live (AWS eu-central-1)
 
 | Seite | URL |
@@ -73,10 +75,14 @@ Admin: Stimmen-Varianten anlegen, **Testhören**, Take-Home-Doku unter Tab „Ta
 ## Deploy
 
 ```bash
-./scripts/deploy-aws.sh
+./scripts/deploy-aws.sh              # Vollständig (Docker + ECS + Frontend)
+./scripts/deploy-aws.sh --frontend-only   # Nur admin.html / JS — ohne .env
 ```
 
-Voraussetzungen: AWS CLI, SAM CLI, Docker, `.env` mit Azure- und Slack-Keys.
+**Erst-Deploy:** `.env` mit `SLACK_WEBHOOK_URL`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_ENDPOINT` nötig.  
+**Updates:** Keys bleiben in AWS — `.env` nur zum Rotieren optional.
+
+Voraussetzungen: AWS CLI, SAM CLI, Docker.
 
 Stack: **ECS Fargate** + ALB + **CloudFront** + DynamoDB + S3 (Static). Region `eu-central-1`. Realtime-Audio geht direkt Browser → ECS → Azure Sweden Central.
 
